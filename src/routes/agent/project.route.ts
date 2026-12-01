@@ -13,7 +13,8 @@ export function agentProjectRoutes() {
       // readable with a pmt_ token OR a logged-in session; anonymous → 401.
       .get('/api/agent/guide', async ({ request, set }) => {
         const tokenAuth = await resolveAgentAuth(request)
-        const authed = tokenAuth.ok || (await requireAuth(request)) !== null
+        // A locked project's token still gets the guide: it carries no project data.
+        const authed = tokenAuth.ok || tokenAuth.locked === true || (await requireAuth(request)) !== null
         if (!authed) return deny(set, 401, 'Unauthorized — needs a pmt_ access token or a logged-in session')
         set.headers['content-type'] = 'text/plain; charset=utf-8'
         return renderLlmsTxt(getPublicOrigin(request))
@@ -23,7 +24,7 @@ export function agentProjectRoutes() {
       // own name, members (for assigneeEmail), phases, and milestones.
       .get('/api/agent/project', async ({ request, set }) => {
         const auth = await resolveAgentAuth(request)
-        if (!auth.ok) return deny(set, auth.status, auth.error)
+        if (!auth.ok) return deny(set, auth.status, auth.error, auth.locked)
         const project = await prisma.project.findUnique({
           where: { id: auth.projectId },
           select: {

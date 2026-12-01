@@ -1,8 +1,9 @@
 import { prisma } from '../lib/db'
+import { notLockedProjectWhere } from '../lib/project-lock.ids'
 import { canCreatePhase, canModifyPhase } from '../lib/phase-access'
 import { isPhaseNameTaken, phaseNameTakenError } from '../lib/phase-name'
 import { emitInvalidate } from '../lib/presence'
-import { canReadProject, getIp, requireAuth, requireProjectMember } from '../lib/route-helpers'
+import { canReadProject, getIp, isSystemAdmin, requireAuth, requireProjectMember } from '../lib/route-helpers'
 
 export const PHASE_STATUS_VALUES = ['PLANNING', 'ACTIVE', 'COMPLETED'] as const
 
@@ -22,8 +23,10 @@ export async function listAllPhasesHandler({ request, set }: Ctx) {
   })
   const projectIds = memberships.map((m) => m.projectId)
   if (projectIds.length === 0) return { phases: [] }
+  // Locked projects are admin-only reads, so non-admins get them filtered out.
+  const unlocked = isSystemAdmin(auth.role) ? null : await notLockedProjectWhere()
   const phases = await prisma.projectPhase.findMany({
-    where: { projectId: { in: projectIds } },
+    where: { projectId: { in: projectIds }, ...(unlocked ? { project: unlocked } : {}) },
     orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
   })
   return { phases }

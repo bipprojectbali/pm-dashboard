@@ -175,12 +175,11 @@ describe('route yang tidak pernah sadar lock', () => {
 })
 
 describe('/mcp sejalan dengan /api/agent/*', () => {
-  test('token WRITE di project terkunci hanya dapat toolset READ', async () => {
+  test('token WRITE di project terkunci ditolak 403 sebelum toolset apa pun', async () => {
+    // Locked projects are admin-only reads; a token is never an admin, so /mcp
+    // answers 403 instead of handing out even the READ toolset.
     const res = await mcp(writeToken, 'tools/list', {})
-    const j = (await res.json()) as { result: { tools: Array<{ name: string }> } }
-    const names = j.result.tools.map((t) => t.name)
-    expect(names).not.toContain('task_create')
-    expect(names).toContain('task_list')
+    expect(res.status).toBe(403)
   })
 
   test('task_create lewat token WRITE ditolak saat terkunci', async () => {
@@ -188,6 +187,7 @@ describe('/mcp sejalan dengan /api/agent/*', () => {
       name: 'task_create',
       arguments: { title: 'Dari MCP saat terkunci', description: 'harus gagal' },
     })
+    expect(res.status).toBe(403)
     const j = (await res.json()) as { error?: unknown; result?: { isError?: boolean } }
     expect(j.error ?? j.result?.isError).toBeTruthy()
     const created = await prisma.task.findFirst({

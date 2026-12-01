@@ -4,9 +4,10 @@ import { computeActualHours, computeProgressPercent } from '../../lib/route-help
 
 // Reject helper: writes a JSON error + status and returns a sentinel the caller
 // checks. Keeps each handler flat.
-export function deny(set: { status?: number | string }, status: number, error: string) {
+export function deny(set: { status?: number | string }, status: number, error: string, locked?: boolean) {
   set.status = status
-  return { error }
+  // Same body shape as the session-side lock denial: `{ locked: true }`.
+  return locked ? { error, locked: true as const } : { error }
 }
 
 // Parse a JSON body without letting a malformed payload bubble to the app-level
@@ -108,9 +109,9 @@ export async function ownedTask(taskId: string, projectId: string, detail = fals
 export async function resolveChecklistWrite(
   request: Request,
   itemId: string,
-): Promise<{ projectId: string; userId: string | null } | { status: 401 | 403 | 404; error: string }> {
+): Promise<{ projectId: string; userId: string | null } | { status: 401 | 403 | 404; error: string; locked?: true }> {
   const auth = await resolveAgentAuth(request)
-  if (!auth.ok) return { status: auth.status, error: auth.error }
+  if (!auth.ok) return { status: auth.status, error: auth.error, locked: auth.locked }
   if (!canWrite(auth)) return { status: 403, error: 'Token is read-only' }
   const item = await prisma.taskChecklistItem.findUnique({
     where: { id: itemId },

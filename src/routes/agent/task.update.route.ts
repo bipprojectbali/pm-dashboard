@@ -13,7 +13,7 @@ import {
 export function agentTaskUpdateRoutes() {
   return new Elysia().patch('/api/agent/tasks/:id', async ({ request, params, set }) => {
     const auth = await resolveAgentAuth(request)
-    if (!auth.ok) return deny(set, auth.status, auth.error)
+    if (!auth.ok) return deny(set, auth.status, auth.error, auth.locked)
     if (!canWrite(auth)) return deny(set, 403, 'Token is read-only')
     const current = await ownedTask(params.id, auth.projectId)
     if (!current) return deny(set, 404, 'Task not found')

@@ -5,7 +5,7 @@
 import type { NotificationKind } from '../../generated/prisma'
 import { prisma } from './db'
 import { createNotification } from './notifications.core'
-import { computeLockState, getLockGraceDays, type LockStage, type LockState } from './project-lock'
+import { computeLockState, getLockGraceDays, LOCKABLE_STATUSES, type LockStage, type LockState } from './project-lock'
 
 const DEDUP_WINDOW_MS = 24 * 60 * 60 * 1000
 const MANAGER_ROLES = ['OWNER', 'PM']
@@ -92,7 +92,7 @@ export async function runProjectLockSweep(now: Date = new Date()): Promise<Recor
   const since = new Date(now.getTime() - DEDUP_WINDOW_MS)
 
   const projects = await prisma.project.findMany({
-    where: { status: 'ACTIVE', archivedAt: null, endsAt: { not: null } },
+    where: { status: { in: [...LOCKABLE_STATUSES] }, archivedAt: null, endsAt: { not: null } },
     select: {
       id: true,
       name: true,

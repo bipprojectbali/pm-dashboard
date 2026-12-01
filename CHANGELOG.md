@@ -5,6 +5,19 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ---
 
+## [0.15.0] - 2026-12-01
+
+### Ditambahkan
+- **Cap merah "OVERDUE" pada kartu dan baris project terkunci**: project yang terkunci kini menampilkan cap merah "OVERDUE" di kartu dan baris daftar proyek, sehingga statusnya terlihat sebelum proyek dibuka. Non-admin tidak bisa membuka kartu project terkunci dari daftar.
+
+### Diubah
+- **Project kini terkunci seketika begitu melewati deadline**: tidak ada lagi masa tenggang (sebelumnya 7 hari). Berlaku juga untuk project berstatus ON_HOLD dan DRAFT, jadi mengubah status bukan lagi cara menghindari kunci. Project COMPLETED, CANCELLED, project yang diarsip, dan project tanpa tanggal selesai tidak terkunci. Admin tetap bisa mengatur masa tenggang lewat setting `project.lockGraceDays`.
+- **Project terkunci kini benar-benar tertutup bagi selain admin sistem**: token agent (`/api/agent/*` dan `/mcp`) ditolak, dan task, fase, milestone, event, serta aktivitas tim dari project terkunci tidak lagi muncul di daftar dan statistik lintas project bagi non-admin.
+- **Daftar event mengikuti hak akses project**: non-admin tidak lagi melihat event milik project privat yang ia bukan anggotanya.
+- **Breaking**: pada deploy pertama, semua project yang sudah lewat deadline langsung terkunci dan anggotanya menerima notifikasi kunci.
+
+---
+
 ## [0.14.0] - 2026-11-19
 
 ### Diubah

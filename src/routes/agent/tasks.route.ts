@@ -30,7 +30,7 @@ export function agentTaskReadRoutes() {
     new Elysia()
       .get('/api/agent/tasks', async ({ request, query, set }) => {
         const auth = await resolveAgentAuth(request)
-        if (!auth.ok) return deny(set, auth.status, auth.error)
+        if (!auth.ok) return deny(set, auth.status, auth.error, auth.locked)
         const where: Record<string, unknown> = { projectId: auth.projectId, deletedAt: null }
         if (query.status) {
           const s = String(query.status).toUpperCase()
@@ -90,7 +90,7 @@ export function agentTaskReadRoutes() {
       // "stats" resolves as a static path, not a task id.
       .get('/api/agent/tasks/stats', async ({ request, set }) => {
         const auth = await resolveAgentAuth(request)
-        if (!auth.ok) return deny(set, auth.status, auth.error)
+        if (!auth.ok) return deny(set, auth.status, auth.error, auth.locked)
         const where = { projectId: auth.projectId, deletedAt: null }
         // No WORKLOAD_KIND_FILTER: an agent asking "how many tasks" wants the true
         // total incl. IDEA; byKind surfaces IDEA separately so it stays visible.
@@ -113,7 +113,7 @@ export function agentTaskReadRoutes() {
 
       .get('/api/agent/tasks/:id', async ({ request, params, set }) => {
         const auth = await resolveAgentAuth(request)
-        if (!auth.ok) return deny(set, auth.status, auth.error)
+        if (!auth.ok) return deny(set, auth.status, auth.error, auth.locked)
         const task = await ownedTask(params.id, auth.projectId, true)
         if (!task) return deny(set, 404, 'Task not found')
         const retryCount = await getRetryCount(params.id)

@@ -46,12 +46,20 @@ describe('computeLockState — project yang tidak bisa terkunci', () => {
     expect(state.stage).toBe('EXEMPT')
   })
 
-  // Setiap status non-ACTIVE sudah berupa keputusan; mengunci berarti menuntut
-  // keputusan yang sudah diambil.
-  test.each(['DRAFT', 'ON_HOLD', 'COMPLETED', 'CANCELLED'])('status %s', (status: string) => {
+  // COMPLETED / CANCELLED adalah keputusan yang sudah diambil.
+  test.each(['COMPLETED', 'CANCELLED'])('status %s', (status: string) => {
     const state = computeLockState(project({ endsAt: endingDaysFromNow(-100), status }), 7, NOW)
     expect(state.stage).toBe('EXEMPT')
     expect(state.locked).toBe(false)
+  })
+})
+
+describe('computeLockState — status yang bisa terkunci', () => {
+  // Menahan atau mengembalikan ke draft bukan jalan keluar dari kunci.
+  test.each(['ACTIVE', 'ON_HOLD', 'DRAFT'])('status %s lewat deadline terkunci (grace 0)', (status: string) => {
+    const state = computeLockState(project({ endsAt: endingDaysFromNow(-1), status }), 0, NOW)
+    expect(state.locked).toBe(true)
+    expect(state.stage).toBe('LOCKED')
   })
 })
 
@@ -77,16 +85,16 @@ describe('computeLockState — tangga tahapan (grace 7 hari)', () => {
   })
 
   test.each([
-    [0, 'OVERDUE'],
+    [0.001, 'OVERDUE'],
     [3, 'OVERDUE'],
     [4, 'ESCALATED'],
     [6, 'ESCALATED'],
     [7, 'LOCKED'],
     [40, 'LOCKED'],
-  ] as [number, LockStage][])('overdue %i hari → %s', (overdue: number, expected: LockStage) => {
+  ] as [number, LockStage][])('overdue %f hari → %s', (overdue: number, expected: LockStage) => {
     const state = computeLockState(project({ endsAt: endingDaysFromNow(-overdue) }), 7, NOW)
     expect(state.stage).toBe(expected)
-    expect(state.overdueDays).toBe(overdue)
+    expect(state.overdueDays).toBe(Math.floor(overdue))
     expect(state.locked).toBe(expected === 'LOCKED')
   })
 
@@ -99,9 +107,22 @@ describe('computeLockState — tangga tahapan (grace 7 hari)', () => {
 })
 
 describe('computeLockState — grace ekstrem', () => {
-  test('grace 0 mengunci tepat saat deadline lewat', () => {
-    expect(computeLockState(project({ endsAt: endingDaysFromNow(0) }), 0, NOW).locked).toBe(true)
-    expect(computeLockState(project({ endsAt: endingDaysFromNow(1) }), 0, NOW).locked).toBe(false)
+  test('grace 0: tidak terkunci di detik deadline, terkunci 1 ms sesudahnya', () => {
+    const endsAt = endingDaysFromNow(0)
+    const atDeadline = computeLockState(project({ endsAt }), 0, NOW)
+    expect(atDeadline.locked).toBe(false)
+    expect(atDeadline.stage).toBe('DUE_SOON')
+    const justAfter = computeLockState(project({ endsAt }), 0, new Date(NOW.getTime() + 1))
+    expect(justAfter.locked).toBe(true)
+    expect(justAfter.stage).toBe('LOCKED')
+  })
+
+  test('grace 0: sehari sebelum deadline DUE_SOON, tidak pernah OVERDUE/ESCALATED', () => {
+    expect(computeLockState(project({ endsAt: endingDaysFromNow(1) }), 0, NOW).stage).toBe('DUE_SOON')
+    for (const d of [0.001, 1, 5, 100]) {
+      const st = computeLockState(project({ endsAt: new Date(NOW.getTime() - d * DAY_MS) }), 0, NOW)
+      expect(st.stage).toBe('LOCKED')
+    }
   })
 
   test('grace besar menunda kunci tanpa menghilangkan tahapan', () => {

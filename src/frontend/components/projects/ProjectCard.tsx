@@ -1,10 +1,11 @@
 import { ActionIcon, Avatar, Badge, Card, Group, Text, Tooltip } from '@mantine/core'
 import { useState } from 'react'
 import { TbAlertTriangle, TbCalendarEvent, TbFolder, TbLock, TbPencil } from 'react-icons/tb'
-import { lockTone } from '../../../lib/project-lock-tone'
+import { canOpenProject, lockTone } from '../../../lib/project-lock-tone'
 import { UserAvatar } from '../shared/UserAvatar'
 import { computeHealth, computeOverdue, computeTimeProgress, formatDate, isExtended } from './helpers'
 import classes from './lock-tone.module.css'
+import { OverdueStamp } from './OverdueStamp'
 import { ProjectCardStats } from './ProjectCardStats'
 import { PRIORITY_COLOR, type ProjectListItem, STATUS_BG } from './types'
 
@@ -42,6 +43,8 @@ export function ProjectCard({
   // before you click in. Driven by the lock stage rather than by the date, so
   // the two surfaces can never disagree about what counts as past-deadline.
   const tone = lockTone(p.lock?.stage)
+  // Locked projects are inert for non-admins — no navigation, no hover affordance.
+  const open = canOpenProject(p.lock, isAdmin) ? onOpen : undefined
   // A toned card hands its background to the stylesheet, which intensifies it
   // per rung. The date-only `overdue` tint stays as the fallback for projects
   // that never lock at all (DRAFT, ON_HOLD, archived — see computeLockState).
@@ -54,18 +57,20 @@ export function ProjectCard({
       padding={0}
       radius="md"
       className={tone.attr ? classes.accent : undefined}
+      pos="relative"
       data-lock-tone={tone.attr ?? undefined}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       style={{
-        cursor: onOpen ? 'pointer' : 'default',
+        cursor: open ? 'pointer' : 'default',
         background: statusBg,
-        transform: hover && onOpen ? 'translateY(-1px)' : undefined,
-        boxShadow: hover && onOpen ? '0 4px 16px rgba(0,0,0,0.10)' : undefined,
+        transform: hover && open ? 'translateY(-1px)' : undefined,
+        boxShadow: hover && open ? '0 4px 16px rgba(0,0,0,0.10)' : undefined,
         transition: 'all 120ms ease',
       }}
-      onClick={onOpen}
+      onClick={open}
     >
+      {p.lock?.locked && <OverdueStamp size="card" />}
       <Card.Section inheritPadding py={compact ? 'xs' : 'sm'} px={pad}>
         <Group justify="space-between" align="flex-start" wrap="nowrap">
           <Text fw={700} size={compact ? 'sm' : 'md'} lineClamp={1} style={{ flex: 1 }}>

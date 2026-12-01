@@ -1,7 +1,7 @@
 import { ActionIcon, Avatar, Badge, Card, Group, Text, Tooltip } from '@mantine/core'
 import { useState } from 'react'
 import { TbAlertTriangle, TbCalendarEvent, TbFolder, TbLock, TbPencil } from 'react-icons/tb'
-import { canOpenProject, lockTone } from '../../../lib/project-lock-tone'
+import { lockTone } from '../../../lib/project-lock-tone'
 import { UserAvatar } from '../shared/UserAvatar'
 import { computeHealth, computeOverdue, computeTimeProgress, formatDate, isExtended } from './helpers'
 import classes from './lock-tone.module.css'
@@ -43,8 +43,9 @@ export function ProjectCard({
   // before you click in. Driven by the lock stage rather than by the date, so
   // the two surfaces can never disagree about what counts as past-deadline.
   const tone = lockTone(p.lock?.stage)
-  // Locked projects are inert for non-admins — no navigation, no hover affordance.
-  const open = canOpenProject(p.lock, isAdmin) ? onOpen : undefined
+  // Locked cards stay clickable for non-admins: the list container decides
+  // whether the click navigates or opens the locked-project dialog.
+  const open = onOpen
   // A toned card hands its background to the stylesheet, which intensifies it
   // per rung. The date-only `overdue` tint stays as the fallback for projects
   // that never lock at all (DRAFT, ON_HOLD, archived — see computeLockState).

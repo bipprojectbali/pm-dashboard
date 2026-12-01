@@ -1,7 +1,7 @@
 import { ActionIcon, Badge, Box, Card, Group, Progress, Text, Tooltip } from '@mantine/core'
 import { useState } from 'react'
 import { TbCalendarEvent, TbLock, TbPencil, TbUsers } from 'react-icons/tb'
-import { canOpenProject, lockTone } from '../../../lib/project-lock-tone'
+import { lockTone } from '../../../lib/project-lock-tone'
 import { computeOverdue, formatDate } from './helpers'
 import classes from './lock-tone.module.css'
 import { OverdueStamp } from './OverdueStamp'
@@ -27,8 +27,9 @@ export function ProjectListRow({
   // Same red accent as the grid card — see ProjectCard for why it keys off the
   // lock stage rather than the date.
   const tone = lockTone(p.lock?.stage)
-  // Locked projects are inert for non-admins — no navigation, no hover affordance.
-  const open = canOpenProject(p.lock, isAdmin) ? onOpen : undefined
+  // Locked cards stay clickable for non-admins: the list container decides
+  // whether the click navigates or opens the locked-project dialog.
+  const open = onOpen
 
   return (
     <Card

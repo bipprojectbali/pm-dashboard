@@ -21,16 +21,17 @@ export type LockableProject = {
 }
 
 export const LOCK_GRACE_SETTING_KEY = 'project.lockGraceDays'
-export const DEFAULT_LOCK_GRACE_DAYS = 7
+export const DEFAULT_LOCK_GRACE_DAYS = 0
 export const DUE_SOON_LEAD_DAYS = 7
 
 const DAY_MS = 86_400_000
 const CACHE_TTL_MS = 60_000
 
-// Only ACTIVE projects can lock. DRAFT has not started, and COMPLETED /
-// CANCELLED / ON_HOLD are each already a disposition — locking them would
-// demand a decision that was made.
-const LOCKABLE_STATUS = 'ACTIVE'
+// ACTIVE, ON_HOLD and DRAFT lock. ON_HOLD / DRAFT are included so parking a
+// project (or sending it back to draft) is not a way to dodge the lock; only a
+// real disposition (COMPLETED / CANCELLED) or archiving exempts.
+export const LOCKABLE_STATUSES = ['ACTIVE', 'ON_HOLD', 'DRAFT'] as const
+const LOCKABLE_SET: ReadonlySet<string> = new Set(LOCKABLE_STATUSES)
 
 // ponytail: escalation threshold derived from grace, add its own setting if
 // teams need to tune the two independently.
@@ -46,15 +47,20 @@ export function computeLockState(project: LockableProject, graceDays: number, no
     graceDays,
     lockAt: null,
   }
-  if (!project.endsAt || project.archivedAt || project.status !== LOCKABLE_STATUS) return exempt
+  if (!project.endsAt || project.archivedAt || !LOCKABLE_SET.has(project.status)) return exempt
 
-  const overdueDays = Math.floor((now.getTime() - project.endsAt.getTime()) / DAY_MS)
+  const elapsedMs = now.getTime() - project.endsAt.getTime()
+  const overdueDays = Math.floor(elapsedMs / DAY_MS)
+  // Boundary matches the frontend computeOverdue (red OVERDUE badge): overdue
+  // only once now is strictly past endsAt, so with grace 0 the lock lands on
+  // the same instant as the badge and the two can never disagree.
+  const pastDeadline = elapsedMs > 0
   const lockAt = new Date(project.endsAt.getTime() + graceDays * DAY_MS)
 
   let stage: LockStage
-  if (overdueDays >= graceDays) stage = 'LOCKED'
-  else if (overdueDays >= escalateAfterDays(graceDays)) stage = 'ESCALATED'
-  else if (overdueDays >= 0) stage = 'OVERDUE'
+  if (pastDeadline && overdueDays >= graceDays) stage = 'LOCKED'
+  else if (pastDeadline && overdueDays >= escalateAfterDays(graceDays)) stage = 'ESCALATED'
+  else if (pastDeadline) stage = 'OVERDUE'
   else if (overdueDays >= -DUE_SOON_LEAD_DAYS) stage = 'DUE_SOON'
   else stage = 'ON_TIME'
 

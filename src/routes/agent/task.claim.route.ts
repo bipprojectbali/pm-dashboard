@@ -14,7 +14,7 @@ const CLAIMABLE: TaskStatus[] = ['OPEN', 'REOPENED']
 export function agentClaimRoutes() {
   return new Elysia().post('/api/agent/tasks/:id/claim', async ({ request, params, set }) => {
     const auth = await resolveAgentAuth(request)
-    if (!auth.ok) return deny(set, auth.status, auth.error)
+    if (!auth.ok) return deny(set, auth.status, auth.error, auth.locked)
     if (!canWrite(auth)) return deny(set, 403, 'Token is read-only')
     const task = await ownedTask(params.id, auth.projectId)
     if (!task) return deny(set, 404, 'Task not found')

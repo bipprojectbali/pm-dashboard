@@ -3,6 +3,7 @@
 // ordering + due-date logic unit-checkable.
 
 import { prisma } from '../../lib/db'
+import { notLockedProjectWhere } from '../../lib/project-lock.ids'
 
 // Prisma `where` fragment that scopes tasks to what a user may see: system
 // admins see everything; everyone else sees tasks in a project they're a member
@@ -16,11 +17,13 @@ export async function taskVisibilityWhere(auth: {
   const myProjectIds = (
     await prisma.projectMember.findMany({ where: { userId: auth.userId }, select: { projectId: true } })
   ).map((m) => m.projectId)
-  return {
-    project: {
-      OR: [{ id: { in: myProjectIds } }, { visibility: 'INTERNAL' as const }, { visibility: 'PUBLIC' as const }],
-    },
+  const visible = {
+    OR: [{ id: { in: myProjectIds } }, { visibility: 'INTERNAL' as const }, { visibility: 'PUBLIC' as const }],
   }
+  // Overdue-locked projects are readable by system admins only, so cross-project
+  // lists (tasks, dashboards, kind board) drop them for everyone else.
+  const unlocked = await notLockedProjectWhere()
+  return { project: unlocked ? { AND: [visible, unlocked] } : visible }
 }
 
 // Sortable columns exposed to the client. `dueAt` and `estimateHours` are

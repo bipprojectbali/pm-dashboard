@@ -1,7 +1,8 @@
 import { Elysia } from 'elysia'
 import { computeEventBadgeStats } from '../../lib/event-badge-stats'
 import { prisma } from '../../lib/db'
-import { requireAuth } from '../../lib/route-helpers'
+import { canReadProject, requireAuth } from '../../lib/route-helpers'
+import { eventReadableWhere } from './read-scope'
 import { eventInclude } from './shared'
 
 export function eventQueryRoutes() {
@@ -12,7 +13,8 @@ export function eventQueryRoutes() {
     .get('/api/events/badge-stats', async ({ request, set }) => {
       const auth = await requireAuth(request)
       if (!auth) { set.status = 401; return { error: 'Unauthorized' } }
-      return computeEventBadgeStats()
+      // Same read scope as the list, so the sidebar badge never counts events the user cannot see.
+      return computeEventBadgeStats(await eventReadableWhere({ userId: auth.userId, role: auth.role }))
     })
 
     .get('/api/events/:id', async ({ request, params, set }) => {
@@ -20,6 +22,11 @@ export function eventQueryRoutes() {
       if (!auth) { set.status = 401; return { error: 'Unauthorized' } }
       const event = await prisma.event.findUnique({ where: { id: params.id }, include: eventInclude })
       if (!event) { set.status = 404; return { error: 'Event tidak ditemukan' } }
+      // Events tied to a project follow that project's read rules (incl. overdue lock).
+      if (event.projectId) {
+        const access = await canReadProject(event.projectId, auth)
+        if (!access.ok) { set.status = 403; return { error: 'Project not accessible' } }
+      }
       return { event }
     })
 
@@ -30,7 +37,7 @@ export function eventQueryRoutes() {
       const offset = Number(query.offset) || 0
       const upcoming = query.upcoming === 'true'
       const tagId = typeof query.tagId === 'string' ? query.tagId : undefined
-      const where: Record<string, unknown> = {}
+      const where: Record<string, unknown> = { ...(await eventReadableWhere({ userId: auth.userId, role: auth.role })) }
       if (upcoming) where.startsAt = { gte: new Date() }
       if (tagId) where.tags = { some: { tagId } }
       const [events, total] = await Promise.all([

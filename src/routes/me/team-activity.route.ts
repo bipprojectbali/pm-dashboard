@@ -1,6 +1,7 @@
 import { Elysia } from 'elysia'
 import { prisma } from '../../lib/db'
-import { requireAuth } from '../../lib/route-helpers'
+import { notLockedProjectWhere } from '../../lib/project-lock.ids'
+import { isSystemAdmin, requireAuth } from '../../lib/route-helpers'
 
 export function meTeamActivityRoutes() {
   return new Elysia()
@@ -17,7 +18,16 @@ export function meTeamActivityRoutes() {
         where: { userId: auth.userId },
         select: { projectId: true },
       })
-      const projectIds = memberships.map((m) => m.projectId)
+      let projectIds = memberships.map((m) => m.projectId)
+      // Locked projects are admin-only reads: keep their titles/comments out of the feed.
+      if (!isSystemAdmin(auth.role) && projectIds.length > 0) {
+        const unlocked = await notLockedProjectWhere()
+        if (unlocked) {
+          projectIds = (
+            await prisma.project.findMany({ where: { AND: [{ id: { in: projectIds } }, unlocked] }, select: { id: true } })
+          ).map((p) => p.id)
+        }
+      }
       if (projectIds.length === 0) {
         return { activity: [] }
       }

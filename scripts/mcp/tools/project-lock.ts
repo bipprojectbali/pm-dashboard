@@ -1,13 +1,15 @@
 import { z } from 'zod'
 import { setSetting } from '../../../src/lib/app-settings'
 import { prisma } from '../../../src/lib/db'
-import { canDecideLockedProject, canReadProject } from '../../../src/lib/project-access'
+import { canDecideLockedProject, canReadProject, isSystemAdmin } from '../../../src/lib/project-access'
+import { lockedProjectIds } from '../../../src/lib/project-lock.ids'
 import {
   computeLockState,
   DEFAULT_LOCK_GRACE_DAYS,
   escalateAfterDays,
   getLockGraceDays,
   LOCK_GRACE_SETTING_KEY,
+  LOCKABLE_STATUSES,
 } from '../../../src/lib/project-lock'
 import { recipientsForStage, runProjectLockSweep } from '../../../src/lib/project-lock.sweep'
 import {
@@ -28,7 +30,7 @@ export const projectLockReadonly: ToolModule = {
       {
         title: 'Inspect project overdue-lock states',
         description:
-          'Tampilkan stage lock (EXEMPT/ON_TIME/DUE_SOON/OVERDUE/ESCALATED/LOCKED) tiap project ACTIVE non-archived beserta overdueDays, lockAt, dan jumlah penerima notifikasi per stage. Read-only: tidak mengirim notifikasi.',
+          'Tampilkan stage lock (EXEMPT/ON_TIME/DUE_SOON/OVERDUE/ESCALATED/LOCKED) tiap project ACTIVE/ON_HOLD/DRAFT non-archived beserta overdueDays, lockAt, dan jumlah penerima notifikasi per stage. Read-only: tidak mengirim notifikasi.',
         inputSchema: {
           stage: z
             .enum(['ALL', 'DUE_SOON', 'OVERDUE', 'ESCALATED', 'LOCKED'])
@@ -39,7 +41,7 @@ export const projectLockReadonly: ToolModule = {
       async ({ stage }) => {
         const graceDays = await getLockGraceDays()
         const projects = await prisma.project.findMany({
-          where: { status: 'ACTIVE', archivedAt: null, endsAt: { not: null } },
+          where: { status: { in: [...LOCKABLE_STATUSES] }, archivedAt: null, endsAt: { not: null } },
           select: {
             id: true,
             name: true,
@@ -152,6 +154,13 @@ export const projectLockReadonly: ToolModule = {
           subResourceRead: detail.ok ? 'ALLOWED' : `DENIED_${detail.status}`,
           // Same predicate the API uses, so this can't drift from its behavior.
           canDecide: canDecideLockedProject(auth),
+          // Cross-project lists (GET /api/tasks without projectId, dashboards,
+          // team-activity, /api/phases, /api/milestones, /api/events) drop locked
+          // projects for non-admins via the same lockedProjectIds the routes use.
+          crossProjectLists:
+            isSystemAdmin(user.role) || !(await lockedProjectIds()).includes(projectId) ? 'INCLUDED' : 'EXCLUDED_LOCKED',
+          // Project agent tokens are never admins: /api/agent/* and /mcp answer 403 while locked.
+          agentTokenRead: detail.lock?.locked ? 'DENIED_403' : 'ALLOWED',
         })
       },
     )
@@ -190,7 +199,7 @@ export const projectLockAdmin: ToolModule = {
         await setSetting(LOCK_GRACE_SETTING_KEY, String(graceDays), actor?.id)
 
         const projects = await prisma.project.findMany({
-          where: { status: 'ACTIVE', archivedAt: null, endsAt: { not: null } },
+          where: { status: { in: [...LOCKABLE_STATUSES] }, archivedAt: null, endsAt: { not: null } },
           select: { id: true, name: true, status: true, endsAt: true, archivedAt: true },
         })
         const locked = projects

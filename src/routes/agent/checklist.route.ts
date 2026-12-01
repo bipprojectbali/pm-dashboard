@@ -10,7 +10,7 @@ export function agentChecklistRoutes() {
   return new Elysia()
     .post('/api/agent/tasks/:id/checklist', async ({ request, params, set }) => {
       const auth = await resolveAgentAuth(request)
-      if (!auth.ok) return deny(set, auth.status, auth.error)
+      if (!auth.ok) return deny(set, auth.status, auth.error, auth.locked)
       if (!canWrite(auth)) return deny(set, 403, 'Token is read-only')
       const task = await ownedTask(params.id, auth.projectId)
       if (!task) return deny(set, 404, 'Task not found')
@@ -32,7 +32,7 @@ export function agentChecklistRoutes() {
 
     .patch('/api/agent/checklist/:id', async ({ request, params, set }) => {
       const gate = await resolveChecklistWrite(request, params.id)
-      if ('error' in gate) return deny(set, gate.status, gate.error)
+      if ('error' in gate) return deny(set, gate.status, gate.error, gate.locked)
       const parsed = await parseJson<{ title?: string; done?: boolean }>(request)
       if (!parsed.ok) return deny(set, 400, 'Invalid JSON body')
       const data: Record<string, unknown> = {}
@@ -54,7 +54,7 @@ export function agentChecklistRoutes() {
 
     .delete('/api/agent/checklist/:id', async ({ request, params, set }) => {
       const gate = await resolveChecklistWrite(request, params.id)
-      if ('error' in gate) return deny(set, gate.status, gate.error)
+      if ('error' in gate) return deny(set, gate.status, gate.error, gate.locked)
       await prisma.taskChecklistItem.delete({ where: { id: params.id } })
       writeAuditLog(gate.userId, 'AGENT_CHECKLIST_DELETED', `#${params.id}`, getIp(request))
       emitInvalidate('tasks', { projectId: gate.projectId })

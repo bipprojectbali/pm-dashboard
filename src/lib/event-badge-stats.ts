@@ -12,7 +12,7 @@ export type EventBadgeStats = { todayCount: number; tomorrowCount: number; next7
 // exist. `today`/`tomorrow` use calendar-day boundaries (not a rolling 24h/48h
 // window), matching the original client-side `startsAt.slice(0, 10) === todayStr`
 // comparison.
-export async function computeEventBadgeStats(): Promise<EventBadgeStats> {
+export async function computeEventBadgeStats(scope: Record<string, unknown> = {}): Promise<EventBadgeStats> {
   const now = new Date()
   const startOfToday = new Date(now)
   startOfToday.setHours(0, 0, 0, 0)
@@ -21,10 +21,10 @@ export async function computeEventBadgeStats(): Promise<EventBadgeStats> {
   const startOfDayIn7 = new Date(startOfToday.getTime() + 7 * 24 * 60 * 60 * 1000)
 
   const [todayCount, tomorrowCount, next7dCount, total] = await Promise.all([
-    prisma.event.count({ where: { startsAt: { gte: now, lt: startOfTomorrow } } }),
-    prisma.event.count({ where: { startsAt: { gte: startOfTomorrow, lt: startOfDayAfterTomorrow } } }),
-    prisma.event.count({ where: { startsAt: { gte: now, lt: startOfDayIn7 } } }),
-    prisma.event.count({ where: { startsAt: { gte: now } } }),
+    prisma.event.count({ where: { ...scope, startsAt: { gte: now, lt: startOfTomorrow } } }),
+    prisma.event.count({ where: { ...scope, startsAt: { gte: startOfTomorrow, lt: startOfDayAfterTomorrow } } }),
+    prisma.event.count({ where: { ...scope, startsAt: { gte: now, lt: startOfDayIn7 } } }),
+    prisma.event.count({ where: { ...scope, startsAt: { gte: now } } }),
   ])
 
   return { todayCount, tomorrowCount, next7dCount, total }

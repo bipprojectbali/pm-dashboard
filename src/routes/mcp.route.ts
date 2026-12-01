@@ -11,6 +11,9 @@ function readBearer(request: Request): string | null {
   return raw || null
 }
 
+// JSON-RPC server-error code (implementation-defined range) for a locked project.
+const MCP_PROJECT_LOCKED_CODE = -32003
+
 function unauthorized(message = 'Unauthorized'): Response {
   return new Response(
     JSON.stringify({ jsonrpc: '2.0', error: { code: -32001, message }, id: null }),
@@ -33,6 +36,7 @@ async function handleMcp(request: Request, parsedBody?: unknown): Promise<Respon
   // it — two answers to the same question.
   const auth = await resolveAgentAuth(request)
   if (!auth.ok) {
+    if (auth.locked) return lockedResponse(auth)
     await appLog('warn', 'MCP token rejected')
     return unauthorized()
   }
@@ -49,6 +53,14 @@ async function handleMcp(request: Request, parsedBody?: unknown): Promise<Respon
     parsedBody,
     authInfo: { token: raw, clientId: ctx.tokenId, scopes: [ctx.scope], extra: ctx },
   })
+}
+
+// 403 (not 401): the token is valid, the project is locked and tokens never get the admin exception.
+function lockedResponse(auth: { error: string }): Response {
+  return new Response(
+    JSON.stringify({ jsonrpc: '2.0', error: { code: MCP_PROJECT_LOCKED_CODE, message: auth.error, data: { locked: true } }, id: null }),
+    { status: 403, headers: { 'Content-Type': 'application/json' } },
+  )
 }
 
 export function mcpRoutes() {

@@ -1,6 +1,7 @@
 import { prisma } from '../../lib/db'
+import { notLockedProjectWhere } from '../../lib/project-lock.ids'
 import { emitInvalidate } from '../../lib/presence'
-import { canManageProject, canReadProject, getIp, requireAuth, requireProjectMember } from '../../lib/route-helpers'
+import { canManageProject, canReadProject, getIp, isSystemAdmin, requireAuth, requireProjectMember } from '../../lib/route-helpers'
 import { audit } from './shared'
 
 export const milestoneInclude = { tags: { include: { tag: true } } } as const
@@ -17,8 +18,10 @@ export async function listAllMilestonesHandler({ request, set }: Ctx) {
   })
   const projectIds = memberships.map((m) => m.projectId)
   if (projectIds.length === 0) return { milestones: [] }
+  // Locked projects are admin-only reads, so non-admins get them filtered out.
+  const unlocked = isSystemAdmin(auth.role) ? null : await notLockedProjectWhere()
   const milestones = await prisma.projectMilestone.findMany({
-    where: { projectId: { in: projectIds } },
+    where: { projectId: { in: projectIds }, ...(unlocked ? { project: unlocked } : {}) },
     include: milestoneInclude,
     orderBy: [{ order: 'asc' }, { dueAt: 'asc' }, { createdAt: 'asc' }],
   })

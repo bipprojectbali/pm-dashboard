@@ -8,7 +8,11 @@ import { resolveLockState } from './project-lock'
 // an agent never passes projectId and can never touch another project.
 export type AgentAuth =
   | { ok: true; projectId: string; scope: 'READ' | 'WRITE'; userId: string | null; tokenId: string }
-  | { ok: false; status: 401 | 403; error: string }
+  | { ok: false; status: 401 | 403; error: string; locked?: true }
+
+// Error text for a token whose project is overdue-locked; the failure result
+// also carries `locked: true`, which `deny` echoes in the body like the session side.
+const PROJECT_LOCKED_TOKEN_ERROR = 'Project is locked: overdue without a decision. Only a system admin can reopen it.'
 
 function readBearer(request: Request): string | null {
   const header = request.headers.get('authorization') ?? ''
@@ -34,16 +38,18 @@ export async function resolveAgentAuth(request: Request): Promise<AgentAuth> {
   })
   if (!project) return { ok: false, status: 401, error: 'Unauthorized' }
 
-  // Mirror of the session-side role downgrade: an overdue-locked project drops
-  // every token to READ, so all /api/agent/* write handlers reject via canWrite
-  // without a single call-site change. Agents must not be the hole that lets
-  // work continue while humans are blocked.
+  // Overdue-locked projects are readable by system admins only, and a project
+  // token is never an admin (see recordLockActor above). Deny reads AND writes
+  // here, at the one resolver every token surface (/api/agent/*, /mcp) shares,
+  // so no handler can forget it. The guide route is the one exception: it holds
+  // no project data (see /api/agent/guide in agent/project.route.ts).
   const lock = await resolveLockState(project)
+  if (lock.locked) return { ok: false, status: 403, error: PROJECT_LOCKED_TOKEN_ERROR, locked: true }
 
   return {
     ok: true,
     projectId: result.projectId,
-    scope: lock.locked ? 'READ' : result.scope,
+    scope: result.scope,
     userId: result.userId,
     tokenId: result.tokenId,
   }

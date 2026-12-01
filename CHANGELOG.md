@@ -5,6 +5,13 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ---
 
+## [0.15.1] - 2026-12-01
+
+### Ditambahkan
+- **Dialog peringatan saat membuka project terkunci**: non-admin yang mengklik project yang terkunci karena melewati deadline kini melihat dialog yang menjelaskan alasannya (deadline dan berapa hari terlewat), bahwa hanya admin sistem yang bisa membuka blokir (memperpanjang deadline atau menandai Selesai/Dibatalkan), serta tombol "Minta keputusan ke admin" yang langsung memberi tahu admin. Sebelumnya klik pada kartu tidak melakukan apa-apa. Admin tetap langsung masuk ke project.
+
+---
+
 ## [0.15.0] - 2026-12-01
 
 ### Ditambahkan

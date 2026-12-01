@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { LockStage } from '../../src/lib/project-lock'
-import { lockTone, type LockToneAttr } from '../../src/lib/project-lock-tone'
+import { describeOverdue, lockTone, type LockToneAttr } from '../../src/lib/project-lock-tone'
 
 // Every stage the backend can produce. Kept as an explicit list rather than
 // derived from the mapping, so adding a stage without deciding its tone fails
@@ -75,5 +75,25 @@ describe('lockTone — kelengkapan', () => {
       // decide whether to render the wrapper class at all.
       expect(attr !== null).toBe(tone === 'danger')
     }
+  })
+})
+
+describe('describeOverdue', () => {
+  test('overdue 0 / grace 0 says the deadline passed today', () => {
+    expect(describeOverdue({ overdueDays: 0, graceDays: 0 }, '1 Jan 2026')).toBe(
+      'Deadline 1 Jan 2026 sudah terlewat hari ini tanpa keputusan.',
+    )
+  })
+
+  test('N days / grace 0 omits the grace clause', () => {
+    const text = describeOverdue({ overdueDays: 9, graceDays: 0 }, '1 Jan 2026')
+    expect(text).toContain('terlewat 9 hari')
+    expect(text).not.toContain('tenggang')
+  })
+
+  test('grace > 0 adds the grace clause', () => {
+    const text = describeOverdue({ overdueDays: 9, graceDays: 7 }, '1 Jan 2026')
+    expect(text).toContain('1 Jan 2026')
+    expect(text).toContain('melewati masa tenggang 7 hari')
   })
 })

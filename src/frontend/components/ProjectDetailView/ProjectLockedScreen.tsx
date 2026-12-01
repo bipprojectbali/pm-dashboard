@@ -8,6 +8,7 @@ import { ExtendDeadlineModal, useExtendDeadline } from '../ExtensionsSection'
 import type { ProjectDetail, ProjectLockState } from '../ProjectsPanel'
 import classes from '../projects/lock-tone.module.css'
 import { api, formatDate } from './types'
+import { useRequestDecision } from './useRequestDecision'
 
 type Disposition = 'COMPLETED' | 'CANCELLED'
 
@@ -17,23 +18,21 @@ type Disposition = 'COMPLETED' | 'CANCELLED'
 export function ProjectLockedDenied({ projectId }: { projectId: string }) {
   const [requested, setRequested] = useState(false)
 
-  const requestDecision = useMutation({
-    mutationFn: () =>
-      api<{ ok: boolean; deduped: boolean; notified: number }>(`/api/projects/${projectId}/request-decision`, {
-        method: 'POST',
-      }),
-    // `deduped` means this person already asked within 12 jam — still a success,
-    // so the button locks either way and nobody is invited to spam.
-    onSuccess: (res) => {
-      setRequested(true)
-      notifySuccess({
-        message: res.deduped
-          ? 'Permintaan kamu sebelumnya masih berlaku — admin sudah diberi tahu.'
-          : 'Permintaan terkirim ke pemilik proyek, PM, dan admin. Keputusan ada di tangan admin.',
-      })
-    },
-    onError: (err) => notifyError(err),
-  })
+  const requestDecision = useRequestDecision(projectId)
+  const requestAndNotify = () =>
+    requestDecision.mutate(undefined, {
+      // `deduped` means this person already asked within 12 jam — still a success,
+      // so the button locks either way and nobody is invited to spam.
+      onSuccess: (res) => {
+        setRequested(true)
+        notifySuccess({
+          message: res.deduped
+            ? 'Permintaan kamu sebelumnya masih berlaku — admin sudah diberi tahu.'
+            : 'Permintaan terkirim ke pemilik proyek, PM, dan admin. Keputusan ada di tangan admin.',
+        })
+      },
+      onError: (err) => notifyError(err),
+    })
 
   return (
     <Card withBorder padding="lg" radius="md" style={{ borderColor: 'var(--mantine-color-red-6)' }}>
@@ -61,11 +60,7 @@ export function ProjectLockedDenied({ projectId }: { projectId: string }) {
           </Alert>
         ) : (
           <Group>
-            <Button
-              leftSection={<TbBell size={16} />}
-              loading={requestDecision.isPending}
-              onClick={() => requestDecision.mutate()}
-            >
+            <Button leftSection={<TbBell size={16} />} loading={requestDecision.isPending} onClick={requestAndNotify}>
               Minta keputusan
             </Button>
           </Group>

@@ -50,3 +50,11 @@ export function lockTone(stage: LockStage | null | undefined): LockToneInfo {
 export function canOpenProject(lock: { locked: boolean } | null | undefined, isSystemAdmin: boolean): boolean {
   return isSystemAdmin || !lock?.locked
 }
+
+// One-sentence explanation of how far past the deadline a locked project is.
+// `deadlineLabel` is pre-formatted by the caller so this stays locale-free.
+export function describeOverdue(lock: { overdueDays: number; graceDays: number }, deadlineLabel: string): string {
+  const when = lock.overdueDays > 0 ? `${lock.overdueDays} hari` : 'hari ini'
+  const grace = lock.graceDays > 0 ? `, melewati masa tenggang ${lock.graceDays} hari` : ''
+  return `Deadline ${deadlineLabel} sudah terlewat ${when} tanpa keputusan${grace}.`
+}

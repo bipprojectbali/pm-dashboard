@@ -1,7 +1,10 @@
 import { Box, Group, SimpleGrid, Stack, Text } from '@mantine/core'
+import { useState } from 'react'
+import { canOpenProject } from '../../../lib/project-lock-tone'
+import { LockedProjectDialog } from './LockedProjectDialog'
 import { ProjectCard } from './ProjectCard'
 import { ProjectListRow } from './ProjectListRow'
-import { STATUS_ACCENT, STATUS_GROUP_LABEL, STATUS_GROUP_ORDER, type ProjectListItem } from './types'
+import { type ProjectListItem, STATUS_ACCENT, STATUS_GROUP_LABEL, STATUS_GROUP_ORDER } from './types'
 
 export function ProjectsGrid({
   filtered,
@@ -18,6 +21,11 @@ export function ProjectsGrid({
   canCreateProject: boolean
   openProject: (id: string, tab?: 'overview' | 'settings') => void
 }) {
+  const [lockedProject, setLockedProject] = useState<ProjectListItem | null>(null)
+  // System admins navigate as before; everyone else gets the explanation dialog.
+  const open = (p: ProjectListItem) =>
+    canOpenProject(p.lock, canCreateProject) ? openProject(p.id) : setLockedProject(p)
+
   const renderItems = (items: ProjectListItem[]) =>
     view === 'list' ? (
       <Stack gap="xs">
@@ -26,7 +34,7 @@ export function ProjectsGrid({
             key={p.id}
             project={p}
             isSystemAdmin={canCreateProject}
-            onOpen={() => openProject(p.id)}
+            onOpen={() => open(p)}
             onEdit={() => openProject(p.id, 'settings')}
           />
         ))}
@@ -42,21 +50,21 @@ export function ProjectsGrid({
             project={p}
             density={density}
             isSystemAdmin={canCreateProject}
-            onOpen={() => openProject(p.id)}
+            onOpen={() => open(p)}
             onEdit={() => openProject(p.id, 'settings')}
           />
         ))}
       </SimpleGrid>
     )
 
-  if (!groupByStatus) return renderItems(filtered)
-
   const groups = STATUS_GROUP_ORDER.map((status) => ({
     status,
     items: filtered.filter((p) => p.status === status),
   })).filter((g) => g.items.length > 0)
 
-  return (
+  const body = !groupByStatus ? (
+    renderItems(filtered)
+  ) : (
     <Stack gap="xl">
       {groups.map((g) => (
         <Stack key={g.status} gap="sm">
@@ -75,5 +83,12 @@ export function ProjectsGrid({
         </Stack>
       ))}
     </Stack>
+  )
+
+  return (
+    <>
+      {body}
+      <LockedProjectDialog project={lockedProject} onClose={() => setLockedProject(null)} />
+    </>
   )
 }

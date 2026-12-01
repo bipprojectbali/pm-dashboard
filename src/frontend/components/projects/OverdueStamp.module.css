@@ -1,0 +1,39 @@
+.stamp {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  color: var(--mantine-color-red-7);
+  opacity: 0.38;
+  transform: rotate(-14deg);
+  mix-blend-mode: multiply;
+  z-index: 2;
+}
+
+.card {
+  top: 50%;
+  right: 8%;
+  width: 150px;
+  height: 150px;
+  margin-top: -75px;
+}
+
+.row {
+  top: 50%;
+  right: 56px;
+  width: 52px;
+  height: 52px;
+  margin-top: -26px;
+}
+
+/* Dark surfaces: multiply would vanish, so use a lighter red and normal blend. */
+:global([data-mantine-color-scheme="dark"]) .stamp {
+  color: var(--mantine-color-red-5);
+  mix-blend-mode: normal;
+  opacity: 0.45;
+}
+
+.stamp svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}

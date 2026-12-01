@@ -42,3 +42,11 @@ export function lockTone(stage: LockStage | null | undefined): LockToneInfo {
   if (!stage) return NEUTRAL
   return BY_STAGE[stage] ?? NEUTRAL
 }
+
+// Whether a list card/row may navigate into the project. A locked project is
+// openable by system admins only; everyone else sees the card but it is inert.
+// Tolerates a missing lock for the same reason as `lockTone`. UI-only courtesy:
+// the backend 403 (`canReadProject`) is what actually enforces it.
+export function canOpenProject(lock: { locked: boolean } | null | undefined, isSystemAdmin: boolean): boolean {
+  return isSystemAdmin || !lock?.locked
+}
